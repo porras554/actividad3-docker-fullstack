@@ -36,10 +36,26 @@ npm run dev
 | GET | / | Verifica que el servidor corre |
 | GET | /health | Estado del servidor (uptime, timestamp) |
 | ANY | /* | Rutas no encontradas (404) |
-
+| GET | /products | Listar todos los productos |
+| GET | /products/:id | Obtener producto por id (404 si no existe) |
+| POST | /products | Crear nuevo producto (requiere nombre, precio, categoria) |
+| PUT | /products/:id | Actualizar producto por id |
+| DELETE | /products/:id | Eliminar producto por id |
 ## Probar endpoints
 
 Con el navegador o Postman:
 - `http://localhost:3000`
 - `http://localhost:3000/health`
 - `http://localhost:3000/ruta-falsa` (genera 404)
+
+## Estructura del body (POST/PUT)
+```json
+{
+  "nombre": "Laptop",
+  "precio": 15000,
+  "categoria": "Electronica"
+}
+```
+
+## Nota
+Proyecto desarrollado con apoyo de IA.
