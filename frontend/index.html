@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Gestión de Productos</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: #f0f2f5; color: #333; }
+    header { background: #2c3e50; color: white; padding: 1rem 2rem; }
+    header h1 { font-size: 1.4rem; }
+    .container { max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    .card { background: white; border-radius: 8px; padding: 1.5rem;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 1.5rem; }
+    h2 { font-size: 1.1rem; margin-bottom: 1rem; color: #2c3e50; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    input { width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #ccc;
+            border-radius: 5px; font-size: 0.95rem; }
+    .btn { padding: 0.55rem 1.2rem; border: none; border-radius: 5px;
+           cursor: pointer; font-size: 0.95rem; }
+    .btn-primary { background: #2c3e50; color: white; }
+    .btn-primary:hover { background: #3d5166; }
+    .btn-danger  { background: #e74c3c; color: white; font-size: 0.8rem;
+                   padding: 0.3rem 0.7rem; }
+    .btn-edit    { background: #f39c12; color: white; font-size: 0.8rem;
+                   padding: 0.3rem 0.7rem; }
+    .actions { margin-top: 1rem; display: flex; gap: 0.5rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th { background: #f7f7f7; padding: 0.6rem 0.8rem; text-align: left;
+         border-bottom: 2px solid #e0e0e0; }
+    td { padding: 0.6rem 0.8rem; border-bottom: 1px solid #f0f0f0; }
+    tr:hover td { background: #fafafa; }
+    #status { font-size: 0.85rem; margin-top: 0.5rem; min-height: 1.2rem; }
+    .ok  { color: #27ae60; }
+    .err { color: #e74c3c; }
+  </style>
+</head>
+<body>
+<header><h1>Gestión de Productos</h1></header>
+<div class="container">
+
+  <div class="card">
+    <h2 id="form-title">Agregar Producto</h2>
+    <div class="form-grid">
+      <input id="nombre"      placeholder="Nombre" />
+      <input id="precio"      placeholder="Precio" type="number" />
+      <input id="descripcion" placeholder="Descripción" />
+      <input id="stock"       placeholder="Stock" type="number" />
+      <input id="categoria"   placeholder="Categoría" />
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" onclick="guardar()">Guardar</button>
+      <button class="btn" style="background:#95a5a6;color:white" onclick="cancelar()">Cancelar</button>
+    </div>
+    <p id="status"></p>
+  </div>
+
+  <div class="card">
+    <h2>Productos registrados</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>Nombre</th><th>Precio</th>
+          <th>Descripción</th><th>Stock</th><th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tabla"></tbody>
+    </table>
+  </div>
+
+</div>
+<script>
+  const API = '/api/products';
+  let editId = null;
+
+ async function cargar() {
+    const res  = await fetch(API);
+    const json = await res.json();
+    const data = Array.isArray(json) ? json : (json.data || []);
+    const rows = data.map(p => `
+      <tr>
+        <td>${p.id}</td>
+        <td>${p.nombre ?? p.name ?? ''}</td>
+        <td>$${parseFloat(p.precio ?? p.price ?? 0).toFixed(2)}</td>
+        <td>${p.descripcion ?? p.description ?? ''}</td>
+        <td>${p.stock ?? ''}</td>
+        <td>
+          <button class="btn btn-edit"   onclick="editar(${p.id})">Editar</button>
+          <button class="btn btn-danger" onclick="eliminar(${p.id})">Eliminar</button>
+        </td>
+      </tr>`).join('');
+    document.getElementById('tabla').innerHTML = rows || '<tr><td colspan="6" style="text-align:center;color:#999">Sin productos</td></tr>';
+  }
+
+  async function guardar() {
+    const body = {
+      nombre:      document.getElementById('nombre').value,
+      precio:      parseFloat(document.getElementById('precio').value),
+      descripcion: document.getElementById('descripcion').value,
+      stock:       parseInt(document.getElementById('stock').value),
+      categoria:   document.getElementById('categoria').value
+    };
+    const url    = editId ? `${API}/${editId}` : API;
+    const method = editId ? 'PUT' : 'POST';
+    const res    = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const st = document.getElementById('status');
+    if (res.ok) {
+      st.textContent = editId ? 'Producto actualizado.' : 'Producto agregado.';
+      st.className = 'ok';
+      cancelar(); cargar();
+    } else {
+      st.textContent = 'Error al guardar.';
+      st.className = 'err';
+    }
+  }
+
+  async function editar(id) {
+    const res  = await fetch(`${API}/${id}`);
+    const p    = await res.json();
+    editId = id;
+    document.getElementById('nombre').value      = p.nombre ?? p.name ?? '';
+    document.getElementById('precio').value      = p.precio ?? p.price ?? '';
+    document.getElementById('descripcion').value = p.descripcion ?? p.description ?? '';
+    document.getElementById('stock').value       = p.stock ?? '';
+    document.getElementById('form-title').textContent = `Editando producto #${id}`;
+  }
+
+  async function eliminar(id) {
+    if (!confirm('¿Eliminar este producto?')) return;
+    await fetch(`${API}/${id}`, { method: 'DELETE' });
+    cargar();
+  }
+
+  function cancelar() {
+    editId = null;
+    ['nombre','precio','descripcion','stock'].forEach(f => document.getElementById(f).value = '');
+    document.getElementById('form-title').textContent = 'Agregar Producto';
+    document.getElementById('status').textContent = '';
+  }
+
+  cargar();
+</script>
+</body>
+</html>
