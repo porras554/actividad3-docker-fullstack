@@ -1,0 +1,51 @@
+name: CI/CD Docker Compose
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    env:
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: productos_db
+      DB_USER: postgres
+      DB_PASSWORD: admin1234
+      NODE_ENV: production
+      POSTGRES_IMAGE: postgres:15-alpine
+      COMPOSE_PROJECT_NAME: proyecto-express
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v3
+
+      - name: Verificar version de Docker
+        run: docker --version
+
+      - name: Verificar version de Docker Compose
+        run: docker compose version
+
+      - name: Construir servicios con Docker Compose
+        run: docker compose up --build -d
+
+      - name: Esperar a que los servicios inicien
+        run: sleep 20
+
+      - name: Verificar contenedores activos
+        run: docker compose ps
+
+      - name: Probar que la API responde
+        run: |
+          curl -f http://localhost:3000/products || exit 1
+
+      - name: Mostrar logs de los servicios
+        run: docker compose logs
+
+      - name: Apagar el stack
+        run: docker compose down
